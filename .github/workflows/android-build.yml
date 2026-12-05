@@ -1,0 +1,103 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-release:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | flutter doctor --android-licenses > /dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Release APKs (split per ABI)
+        run: |
+          flutter build apk --release \
+            --split-per-abi \
+            --split-debug-info=build/app/outputs/symbols \
+            --android-skip-build-dependency-validation
+
+      - name: Upload Release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikari-novel-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Release Debug Symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikari-novel-release-symbols
+          path: build/app/outputs/symbols/
+          if-no-files-found: error
+          retention-days: 30
+
+  build-debug:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | flutter doctor --android-licenses > /dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Debug APKs (split per ABI)
+        run: |
+          flutter build apk --debug \
+            --split-per-abi \
+            --android-skip-build-dependency-validation
+
+      - name: Upload Debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikari-novel-debug-apks
+          path: build/app/outputs/flutter-apk/app-*-debug.apk
+          if-no-files-found: error
+          retention-days: 14
